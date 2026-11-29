@@ -1,9 +1,11 @@
 @echo off
 title ybzapret - Select Strategy
+color 07
 
 :: Check for administrator privileges
 net session >nul 2>&1
 if %errorlevel% neq 0 (
+    color 0C
     echo [ERROR] Run as Administrator!
     pause
     exit /b
@@ -27,6 +29,7 @@ if exist "%CONF%" (
 set "LIST=%BASE_DIR%\%LIST_REL%"
 
 if not exist "%BIN%" (
+    color 0C
     echo [ERROR] winws.exe not found in bin\ folder!
     pause
     exit /b
@@ -40,6 +43,7 @@ if "%GAME_FIX%"=="1" (
 )
 
 :STRAT_MENU
+color 07
 cls
 echo =========================================
 echo      ybzapret - Choose DPI Strategy
@@ -79,6 +83,7 @@ if "%strat%"=="9" (
 if "%strat%"=="10" set "RAW_STRAT=--dpi-desync=fake --dpi-desync-ttl=3" & goto BUILD_ARGS
 if "%strat%"=="11" (
     if "%CONF_STRAT%"=="" (
+        color 0C
         echo [ERROR] STRATEGY not found in ybzapret.conf!
         pause
         goto STRAT_MENU
@@ -87,6 +92,7 @@ if "%strat%"=="11" (
     goto BUILD_ARGS
 )
 
+color 0C
 echo [ERROR] Invalid strategy!
 timeout /t 1 >nul
 goto STRAT_MENU
@@ -95,7 +101,6 @@ goto STRAT_MENU
 set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 --hostlist="%LIST%" %RAW_STRAT%"
 
 :SAVE_AND_RUN
-:: Save selected strategy to ybzapret.conf
 (
 echo MODE=windivert
 echo LIST_TOTAL=%LIST_REL%
@@ -104,6 +109,7 @@ echo GAME_FIX=%GAME_FIX%
 ) > "%CONF%"
 
 cls
+color 0A
 echo [*] Stopping previous instances...
 taskkill /F /IM winws.exe >nul 2>&1
 echo [*] Saved strategy to ybzapret.conf
