@@ -6,14 +6,15 @@ $ConfigsDir = Join-Path $BaseDir "configs"
 $ListsDir = Join-Path $ConfigsDir "lists"
 $BinDir = Join-Path $BaseDir "bin"
 
-# Predefined domain lists
-$YoutubeDomains = @(
+# Predefined clean domain lists (no :// prefixes)
+$GoogleDomains = @(
     "youtube.com",
     "youtu.be",
     "googlevideo.com",
     "ytimg.com",
     "ggpht.com",
-    "://googleapis.com"
+    "googleapis.com",
+    "yt3.ggpht.com"
 )
 
 $DiscordDomains = @(
@@ -22,15 +23,17 @@ $DiscordDomains = @(
     "discordapp.net",
     "discord.gg",
     "discord.media",
-    "://discordapp.com",
-    "gateway.discord.gg"
+    "cdn.discordapp.com",
+    "gateway.discord.gg",
+    "status.discord.com"
 )
 
 $RobloxDomains = @(
     "roblox.com",
     "rbxcdn.com",
     "robloxlabs.com",
-    "rbxinfra.net"
+    "rbxinfra.net",
+    "setup.rbxcdn.com"
 )
 
 function Ensure-Folders {
@@ -67,8 +70,8 @@ Write-Host ""
 
 # 2. Menu for generating lists
 Write-Host "Select which domain lists to generate in configs\lists\:"
-Write-Host "1. Generate ALL separate lists (youtube.txt, discord.txt, roblox.txt)"
-Write-Host "2. Generate ONE combined blacklist.txt (All-in-One)"
+Write-Host "1. Restore DEFAULT lists (list-general.txt + list-google.txt)"
+Write-Host "2. Generate separate lists (youtube.txt, discord.txt, roblox.txt)"
 Write-Host "3. Create empty custom list"
 Write-Host "0. Exit"
 Write-Host ""
@@ -77,13 +80,14 @@ $choice = Read-Host "Enter option (0-3)"
 
 switch ($choice) {
     "1" {
-        Write-DomainList -FileName "youtube.txt" -Domains $YoutubeDomains
-        Write-DomainList -FileName "discord.txt" -Domains $DiscordDomains
-        Write-DomainList -FileName "roblox.txt" -Domains $RobloxDomains
+        $GeneralDomains = $DiscordDomains + $RobloxDomains
+        Write-DomainList -FileName "list-google.txt" -Domains $GoogleDomains
+        Write-DomainList -FileName "list-general.txt" -Domains $GeneralDomains
     }
     "2" {
-        $AllDomains = $YoutubeDomains + $DiscordDomains + $RobloxDomains
-        Write-DomainList -FileName "blacklist.txt" -Domains $AllDomains
+        Write-DomainList -FileName "youtube.txt" -Domains $GoogleDomains
+        Write-DomainList -FileName "discord.txt" -Domains $DiscordDomains
+        Write-DomainList -FileName "roblox.txt" -Domains $RobloxDomains
     }
     "3" {
         $customName = Read-Host "Enter list filename (e.g., games.txt)"
