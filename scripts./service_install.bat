@@ -9,11 +9,25 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-:: Paths (adjust if your exe or blacklist are in different folders)
+:: Base paths
 set "BASE_DIR=%~dp0.."
+set "CONF_PATH=%BASE_DIR%\ybzapret.conf"
 set "BIN_PATH=%BASE_DIR%\bin\winws.exe"
-set "LIST_PATH=%BASE_DIR%\configs\lists\blacklist.txt"
 set "SERVICE_NAME=ybzapret"
+
+:: Check if config exists
+if not exist "%CONF_PATH%" (
+    echo [ERROR] Config not found: %CONF_PATH%
+    pause
+    exit /b
+)
+
+:: Read settings from ybzapret.conf
+for /f "usebackq tokens=1* delims==" %%A in ("%CONF_PATH%") do (
+    set "%%A=%%B"
+)
+
+set "LIST_PATH=%BASE_DIR%\%LIST_TOTAL%"
 
 echo =====================================
 echo    Installing ybzapret Service...
@@ -28,6 +42,13 @@ if not exist "%BIN_PATH%" (
     exit /b
 )
 
+:: Configure ports based on GAME_FIX
+if "%GAME_FIX%"=="1" (
+    set "UDP_PORTS=443,50000-50100"
+) else (
+    set "UDP_PORTS=443"
+)
+
 :: Remove old service if it already exists
 sc query "%SERVICE_NAME%" >nul 2>&1
 if %errorlevel% equ 0 (
@@ -37,8 +58,8 @@ if %errorlevel% equ 0 (
     timeout /t 2 >nul
 )
 
-:: Create and start the new service with basic DPI bypass args
-sc create "%SERVICE_NAME%" binPath= "\"%BIN_PATH%\" --wf-tcp=80,443 --wf-udp=443,50000-50100 --filter-tcp=443 --hostlist=\"%LIST_PATH%\" --dpi-desync=fake,split2 --dpi-desync-ttl=4" start= auto DisplayName= "ybzapret DPI Bypass" >nul
+:: Create and start the new service using variables from ybzapret.conf
+sc create "%SERVICE_NAME%" binPath= "\"%BIN_PATH%\" --wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 --hostlist=\"%LIST_PATH%\" %STRATEGY%" start= auto DisplayName= "ybzapret DPI Bypass" >nul
 
 if %errorlevel% equ 0 (
     echo [OK] Service "%SERVICE_NAME%" created successfully!
