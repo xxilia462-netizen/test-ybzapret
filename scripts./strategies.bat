@@ -19,6 +19,8 @@ set "CONF=%BASE_DIR%\ybzapret.conf"
 set "LIST_GEN_REL=configs\lists\list-general.txt"
 set "LIST_GOOG_REL=configs\lists\list-google.txt"
 set "IPSET_REL=configs\lists\ipset-all.txt"
+set "LIST_EX_REL=configs\lists\list-exclude.txt"
+set "IPSET_EX_REL=configs\lists\ipset-exclude.txt"
 set "GAME_FIX=1"
 
 :: Read current settings from ybzapret.conf if it exists
@@ -27,6 +29,8 @@ if exist "%CONF%" (
         if "%%A"=="LIST_GENERAL" set "LIST_GEN_REL=%%B"
         if "%%A"=="LIST_GOOGLE" set "LIST_GOOG_REL=%%B"
         if "%%A"=="IPSET_FILE" set "IPSET_REL=%%B"
+        if "%%A"=="LIST_EXCLUDE" set "LIST_EX_REL=%%B"
+        if "%%A"=="IPSET_EXCLUDE" set "IPSET_EX_REL=%%B"
         if "%%A"=="STRATEGY" set "CONF_STRAT=%%B"
         if "%%A"=="GAME_FIX" set "GAME_FIX=%%B"
     )
@@ -35,6 +39,8 @@ if exist "%CONF%" (
 set "LIST_GEN=%BASE_DIR%\%LIST_GEN_REL%"
 set "LIST_GOOG=%BASE_DIR%\%LIST_GOOG_REL%"
 set "IPSET=%BASE_DIR%\%IPSET_REL%"
+set "LIST_EX=%BASE_DIR%\%LIST_EX_REL%"
+set "IPSET_EX=%BASE_DIR%\%IPSET_EX_REL%"
 
 if not exist "%BIN%" (
     color 0C
@@ -43,12 +49,13 @@ if not exist "%BIN%" (
     exit /b
 )
 
-:: Check if ipset-all.txt exists
-if exist "%IPSET%" (
-    set "IPSET_ARG=--ipset="%IPSET%""
-) else (
-    set "IPSET_ARG="
-)
+:: Check optional list and exclude files
+set "IPSET_ARG="
+if exist "%IPSET%" set "IPSET_ARG=--ipset="%IPSET%""
+
+set "EX_ARGS="
+if exist "%LIST_EX%" set "EX_ARGS=%EX_ARGS% --hostlist-exclude="%LIST_EX%""
+if exist "%IPSET_EX%" set "EX_ARGS=%EX_ARGS% --ipset-exclude="%IPSET_EX%""
 
 :: Configure UDP ports based on GAME_FIX
 if "%GAME_FIX%"=="1" (
@@ -57,7 +64,7 @@ if "%GAME_FIX%"=="1" (
     set "UDP_PORTS=443"
 )
 
-set "HOSTLISTS=--hostlist="%LIST_GEN%" --hostlist="%LIST_GOOG%""
+set "ALL_LISTS=--hostlist="%LIST_GEN%" --hostlist="%LIST_GOOG%" %IPSET_ARG% %EX_ARGS%"
 
 :STRAT_MENU
 color 07
@@ -95,18 +102,18 @@ if "%strat%"=="6" set "RAW_STRAT=--dpi-desync=syndata,split2" & goto BUILD_ARGS
 if "%strat%"=="7" set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5" & goto BUILD_ARGS
 if "%strat%"=="8" set "RAW_STRAT=--dpi-desync=multisplit --dpi-desync-split-seqovl=1" & goto BUILD_ARGS
 if "%strat%"=="9" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %ALL_LISTS% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 %ALL_LISTS% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
     set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
     goto SAVE_AND_RUN
 )
 if "%strat%"=="10" set "RAW_STRAT=--dpi-desync=fake --dpi-desync-ttl=3" & goto BUILD_ARGS
 if "%strat%"=="11" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %ALL_LISTS% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %ALL_LISTS% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     goto SAVE_AND_RUN
 )
 if "%strat%"=="12" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=50000-50100 --filter-l7=discord,stun %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=50000-50100 --filter-l7=discord,stun %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-udp=443 %ALL_LISTS% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %ALL_LISTS% --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     goto SAVE_AND_RUN
 )
@@ -127,7 +134,7 @@ timeout /t 1 >nul
 goto STRAT_MENU
 
 :BUILD_ARGS
-set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% %RAW_STRAT%"
+set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 %ALL_LISTS% %RAW_STRAT%"
 
 :SAVE_AND_RUN
 (
@@ -135,6 +142,8 @@ echo MODE=windivert
 echo LIST_GENERAL=%LIST_GEN_REL%
 echo LIST_GOOGLE=%LIST_GOOG_REL%
 echo IPSET_FILE=%IPSET_REL%
+echo LIST_EXCLUDE=%LIST_EX_REL%
+echo IPSET_EXCLUDE=%IPSET_EX_REL%
 echo STRATEGY=%RAW_STRAT%
 echo GAME_FIX=%GAME_FIX%
 ) > "%CONF%"
