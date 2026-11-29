@@ -11,12 +11,32 @@ if %errorlevel% neq 0 (
 
 set "BASE_DIR=%~dp0.."
 set "BIN=%BASE_DIR%\bin\winws.exe"
-set "LIST=%BASE_DIR%\configs\lists\blacklist.txt"
+set "CONF=%BASE_DIR%\ybzapret.conf"
+set "LIST_REL=configs\lists\blacklist.txt"
+set "GAME_FIX=1"
+
+:: Read current settings from ybzapret.conf if it exists
+if exist "%CONF%" (
+    for /f "usebackq tokens=1* delims==" %%A in ("%CONF%") do (
+        if "%%A"=="LIST_TOTAL" set "LIST_REL=%%B"
+        if "%%A"=="STRATEGY" set "CONF_STRAT=%%B"
+        if "%%A"=="GAME_FIX" set "GAME_FIX=%%B"
+    )
+)
+
+set "LIST=%BASE_DIR%\%LIST_REL%"
 
 if not exist "%BIN%" (
     echo [ERROR] winws.exe not found in bin\ folder!
     pause
     exit /b
+)
+
+:: Configure UDP ports based on GAME_FIX
+if "%GAME_FIX%"=="1" (
+    set "UDP_PORTS=443,50000-50100"
+) else (
+    set "UDP_PORTS=443"
 )
 
 :STRAT_MENU
@@ -35,32 +55,58 @@ echo  [7] ALT 7  (fake + fakedsplit, TTL 5)
 echo  [8] ALT 8  (multisplit + seqovl)
 echo  [9] ALT 9  (Recommended: fake + multisplit + QUIC)
 echo  [10] FAKE ONLY (pure fake packets, TTL 3)
+echo  [11] CUSTOM (Load from ybzapret.conf)
 echo  [0] Back to Main Menu
 echo.
 echo =========================================
-set /p strat="Select strategy (0-10): "
+set /p strat="Select strategy (0-11): "
 
 if "%strat%"=="0" exit /b
 
-if "%strat%"=="1" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=split2 --dpi-desync-split-pos=1" & goto RUN
-if "%strat%"=="2" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake,split2 --dpi-desync-ttl=4" & goto RUN
-if "%strat%"=="3" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake,multisplit --dpi-desync-fooling=badseq" & goto RUN
-if "%strat%"=="4" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=disorder2 --dpi-desync-autottl=2" & goto RUN
-if "%strat%"=="5" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake,disorder2 --dpi-desync-fooling=md5sig" & goto RUN
-if "%strat%"=="6" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=syndata,split2" & goto RUN
-if "%strat%"=="7" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5" & goto RUN
-if "%strat%"=="8" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=multisplit --dpi-desync-split-seqovl=1" & goto RUN
-if "%strat%"=="9" set "ARGS=--wf-tcp=80,443 --wf-udp=443,50000-50100 --filter-udp=443 --hostlist=\"%LIST%\" --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq" & goto RUN
-if "%strat%"=="10" set "ARGS=--wf-tcp=80,443 --wf-udp=443 --filter-tcp=443 --hostlist=\"%LIST%\" --dpi-desync=fake --dpi-desync-ttl=3" & goto RUN
+if "%strat%"=="1" set "RAW_STRAT=--dpi-desync=split2 --dpi-desync-split-pos=1" & goto BUILD_ARGS
+if "%strat%"=="2" set "RAW_STRAT=--dpi-desync=fake,split2 --dpi-desync-ttl=4" & goto BUILD_ARGS
+if "%strat%"=="3" set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-fooling=badseq" & goto BUILD_ARGS
+if "%strat%"=="4" set "RAW_STRAT=--dpi-desync=disorder2 --dpi-desync-autottl=2" & goto BUILD_ARGS
+if "%strat%"=="5" set "RAW_STRAT=--dpi-desync=fake,disorder2 --dpi-desync-fooling=md5sig" & goto BUILD_ARGS
+if "%strat%"=="6" set "RAW_STRAT=--dpi-desync=syndata,split2" & goto BUILD_ARGS
+if "%strat%"=="7" set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5" & goto BUILD_ARGS
+if "%strat%"=="8" set "RAW_STRAT=--dpi-desync=multisplit --dpi-desync-split-seqovl=1" & goto BUILD_ARGS
+if "%strat%"=="9" (
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
+    set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
+    goto SAVE_AND_RUN
+)
+if "%strat%"=="10" set "RAW_STRAT=--dpi-desync=fake --dpi-desync-ttl=3" & goto BUILD_ARGS
+if "%strat%"=="11" (
+    if "%CONF_STRAT%"=="" (
+        echo [ERROR] STRATEGY not found in ybzapret.conf!
+        pause
+        goto STRAT_MENU
+    )
+    set "RAW_STRAT=%CONF_STRAT%"
+    goto BUILD_ARGS
+)
 
 echo [ERROR] Invalid strategy!
 timeout /t 1 >nul
 goto STRAT_MENU
 
-:RUN
+:BUILD_ARGS
+set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 --hostlist="%LIST%" %RAW_STRAT%"
+
+:SAVE_AND_RUN
+:: Save selected strategy to ybzapret.conf
+(
+echo MODE=windivert
+echo LIST_TOTAL=%LIST_REL%
+echo STRATEGY=%RAW_STRAT%
+echo GAME_FIX=%GAME_FIX%
+) > "%CONF%"
+
 cls
 echo [*] Stopping previous instances...
 taskkill /F /IM winws.exe >nul 2>&1
+echo [*] Saved strategy to ybzapret.conf
 echo [*] Starting ybzapret with Strategy #%strat%...
 echo [*] Close this window or run Stop Bypass to disable.
 echo.
