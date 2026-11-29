@@ -14,19 +14,27 @@ if %errorlevel% neq 0 (
 set "BASE_DIR=%~dp0.."
 set "BIN=%BASE_DIR%\bin\winws.exe"
 set "CONF=%BASE_DIR%\ybzapret.conf"
-set "LIST_REL=configs\lists\blacklist.txt"
+
+:: Default paths (can be overridden by ybzapret.conf)
+set "LIST_GEN_REL=configs\lists\list-general.txt"
+set "LIST_GOOG_REL=configs\lists\list-google.txt"
+set "IPSET_REL=configs\lists\ipset-all.txt"
 set "GAME_FIX=1"
 
 :: Read current settings from ybzapret.conf if it exists
 if exist "%CONF%" (
     for /f "usebackq tokens=1* delims==" %%A in ("%CONF%") do (
-        if "%%A"=="LIST_TOTAL" set "LIST_REL=%%B"
+        if "%%A"=="LIST_GENERAL" set "LIST_GEN_REL=%%B"
+        if "%%A"=="LIST_GOOGLE" set "LIST_GOOG_REL=%%B"
+        if "%%A"=="IPSET_FILE" set "IPSET_REL=%%B"
         if "%%A"=="STRATEGY" set "CONF_STRAT=%%B"
         if "%%A"=="GAME_FIX" set "GAME_FIX=%%B"
     )
 )
 
-set "LIST=%BASE_DIR%\%LIST_REL%"
+set "LIST_GEN=%BASE_DIR%\%LIST_GEN_REL%"
+set "LIST_GOOG=%BASE_DIR%\%LIST_GOOG_REL%"
+set "IPSET=%BASE_DIR%\%IPSET_REL%"
 
 if not exist "%BIN%" (
     color 0C
@@ -35,12 +43,21 @@ if not exist "%BIN%" (
     exit /b
 )
 
+:: Check if ipset-all.txt exists
+if exist "%IPSET%" (
+    set "IPSET_ARG=--ipset="%IPSET%""
+) else (
+    set "IPSET_ARG="
+)
+
 :: Configure UDP ports based on GAME_FIX
 if "%GAME_FIX%"=="1" (
     set "UDP_PORTS=443,50000-50100"
 ) else (
     set "UDP_PORTS=443"
 )
+
+set "HOSTLISTS=--hostlist="%LIST_GEN%" --hostlist="%LIST_GOOG%""
 
 :STRAT_MENU
 color 07
@@ -58,11 +75,11 @@ echo   ALT 6  (syndata + split2)
 echo   ALT 7  (fake + fakedsplit, TTL 5)
 echo   ALT 8  (multisplit + seqovl)
 echo   ALT 9  (Recommended: fake + multisplit + QUIC)
-echo  [10] FAKE ONLY (pure fake packets, TTL 3)
-echo  [11] ALT 11 (Ultra TLS + QUIC Google Fake)
-echo  [12] ALT 12 (Hard DPI + Discord Voice L7)
-echo  [13] CUSTOM (Load from ybzapret.conf)
-echo  [0]  Back to Main Menu
+echo  FAKE ONLY (pure fake packets, TTL 3)
+echo  ALT 11 (Ultra TLS + QUIC Google Fake)
+echo  ALT 12 (Hard DPI + Discord Voice + 33k IPSet)
+echo  CUSTOM (Load from ybzapret.conf)
+echo   Back to Main Menu
 echo.
 echo =========================================
 set /p strat="Select strategy (0-13): "
@@ -78,18 +95,18 @@ if "%strat%"=="6" set "RAW_STRAT=--dpi-desync=syndata,split2" & goto BUILD_ARGS
 if "%strat%"=="7" set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5" & goto BUILD_ARGS
 if "%strat%"=="8" set "RAW_STRAT=--dpi-desync=multisplit --dpi-desync-split-seqovl=1" & goto BUILD_ARGS
 if "%strat%"=="9" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
     set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-fooling=badseq"
     goto SAVE_AND_RUN
 )
 if "%strat%"=="10" set "RAW_STRAT=--dpi-desync=fake --dpi-desync-ttl=3" & goto BUILD_ARGS
 if "%strat%"=="11" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     goto SAVE_AND_RUN
 )
 if "%strat%"=="12" (
-    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=50000-50100 --filter-l7=discord,stun --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=50000-50100 --filter-l7=discord,stun %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-udp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
     goto SAVE_AND_RUN
 )
@@ -110,12 +127,14 @@ timeout /t 1 >nul
 goto STRAT_MENU
 
 :BUILD_ARGS
-set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 --hostlist="%LIST%" %RAW_STRAT%"
+set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-tcp=443 %HOSTLISTS% %IPSET_ARG% %RAW_STRAT%"
 
 :SAVE_AND_RUN
 (
 echo MODE=windivert
-echo LIST_TOTAL=%LIST_REL%
+echo LIST_GENERAL=%LIST_GEN_REL%
+echo LIST_GOOGLE=%LIST_GOOG_REL%
+echo IPSET_FILE=%IPSET_REL%
 echo STRATEGY=%RAW_STRAT%
 echo GAME_FIX=%GAME_FIX%
 ) > "%CONF%"
