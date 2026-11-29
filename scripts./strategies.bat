@@ -49,21 +49,23 @@ echo =========================================
 echo      ybzapret - Choose DPI Strategy
 echo =========================================
 echo.
-echo  [1] ALT 1  (split2 + multisplit)
-echo  [2] ALT 2  (fake + split2, TTL 4)
-echo  [3] ALT 3  (fake + multisplit, badseq)
-echo  [4] ALT 4  (disorder2 + autottl)
-echo  [5] ALT 5  (fake + disorder2, md5sig)
-echo  [6] ALT 6  (syndata + split2)
-echo  [7] ALT 7  (fake + fakedsplit, TTL 5)
-echo  [8] ALT 8  (multisplit + seqovl)
-echo  [9] ALT 9  (Recommended: fake + multisplit + QUIC)
+echo   ALT 1  (split2 + multisplit)
+echo   ALT 2  (fake + split2, TTL 4)
+echo   ALT 3  (fake + multisplit, badseq)
+echo   ALT 4  (disorder2 + autottl)
+echo   ALT 5  (fake + disorder2, md5sig)
+echo   ALT 6  (syndata + split2)
+echo   ALT 7  (fake + fakedsplit, TTL 5)
+echo   ALT 8  (multisplit + seqovl)
+echo   ALT 9  (Recommended: fake + multisplit + QUIC)
 echo  [10] FAKE ONLY (pure fake packets, TTL 3)
-echo  [11] CUSTOM (Load from ybzapret.conf)
-echo  [0] Back to Main Menu
+echo  [11] ALT 11 (Ultra TLS + QUIC Google Fake)
+echo  [12] ALT 12 (Hard DPI + Discord Voice L7)
+echo  [13] CUSTOM (Load from ybzapret.conf)
+echo  [0]  Back to Main Menu
 echo.
 echo =========================================
-set /p strat="Select strategy (0-11): "
+set /p strat="Select strategy (0-13): "
 
 if "%strat%"=="0" exit /b
 
@@ -82,6 +84,16 @@ if "%strat%"=="9" (
 )
 if "%strat%"=="10" set "RAW_STRAT=--dpi-desync=fake --dpi-desync-ttl=3" & goto BUILD_ARGS
 if "%strat%"=="11" (
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "RAW_STRAT=--dpi-desync=fake,multisplit --dpi-desync-split-seqovl=2 --dpi-desync-split-pos=1 --dpi-desync-fooling=badseq --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    goto SAVE_AND_RUN
+)
+if "%strat%"=="12" (
+    set "ARGS=--wf-tcp=80,443 --wf-udp=%UDP_PORTS% --filter-udp=50000-50100 --filter-l7=discord,stun --dpi-desync=fake --dpi-desync-repeats=6 --new --filter-udp=443 --hostlist="%LIST%" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%BASE_DIR%\bin\quic_initial_www_google_com.bin" --new --filter-tcp=443 --hostlist="%LIST%" --dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    set "RAW_STRAT=--dpi-desync=fake,fakedsplit --dpi-desync-ttl=5 --dpi-desync-fooling=md5sig --dpi-desync-fake-tls="%BASE_DIR%\bin\tls_clienthello_www_google_com.bin""
+    goto SAVE_AND_RUN
+)
+if "%strat%"=="13" (
     if "%CONF_STRAT%"=="" (
         color 0C
         echo [ERROR] STRATEGY not found in ybzapret.conf!
