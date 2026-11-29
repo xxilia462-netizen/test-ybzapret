@@ -1,4 +1,4 @@
-$Host.UI.RawUI.WindowTitle = "ybzapret - Binary Updater"
+$BundleUrl = "https://github.com"
 
 $BaseDir = Resolve-Path "$PSScriptRoot\.."
 $BinDir = Join-Path $BaseDir "bin"
